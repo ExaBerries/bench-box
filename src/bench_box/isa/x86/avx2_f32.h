@@ -22,6 +22,12 @@ namespace bench_box {
 			return _mm256_castps_si256(a);
 		}
 
+		#if defined(BENCH_BOX_SIMD_F16C)
+			[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8f cvt8f16_to_8f(const reg4i32& a) noexcept {
+				return _mm256_cvtph_ps(a);
+			}
+		#endif
+
 		#if defined(BENCH_BOX_SIMD_FMA)
 			// scalar fma into lane 0 only
 			[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4f fmadd4f_lo(const reg4f& a, const reg4f& b, const reg4f& c) noexcept {

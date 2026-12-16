@@ -14,6 +14,10 @@ namespace bench_box {
 			return _mm256_load_si256(reinterpret_cast<const reg4i64*>(&data));
 		}
 
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i64 loadu4i64(const int64_t& data) noexcept {
+			return _mm256_loadu_si256(reinterpret_cast<const reg4i64*>(&data));
+		}
+
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i64 broadcast4i64(const int64_t& value) noexcept {
 			return _mm256_set1_epi64x(static_cast<long long>(value));
 		}
@@ -42,6 +46,10 @@ namespace bench_box {
 
 		BENCH_BOX_ALWAYS_INLINE void store4i64(int64_t& out, const reg4i64& reg) noexcept {
 			_mm256_store_si256(reinterpret_cast<reg4i64*>(&out), reg);
+		}
+
+		BENCH_BOX_ALWAYS_INLINE void storeu4i64(int64_t& out, const reg4i64& reg) noexcept {
+			_mm256_storeu_si256(reinterpret_cast<reg4i64*>(&out), reg);
 		}
 
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i64 zero_reg4i64() noexcept {

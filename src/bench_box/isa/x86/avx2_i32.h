@@ -40,6 +40,14 @@ namespace bench_box {
 			return _mm256_loadu_si256(reinterpret_cast<const reg8i32*>(&data));
 		}
 
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i32 reg8i322i32_lo(const reg8i32& a) noexcept {
+			return _mm256_castsi256_si128(a);
+		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i32 reg8i322i32_hi(const reg8i32& a) noexcept {
+			return _mm256_extracti128_si256(a, 1);
+		}
+
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 broadcast8i32(const int32_t& value) noexcept {
 			return _mm256_set1_epi32(static_cast<int>(value));
 		}
@@ -154,6 +162,15 @@ namespace bench_box {
 
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 permutevar8i32(const reg8i32& a, const reg8i32& idx) noexcept {
 			return _mm256_permutevar8x32_epi32(a, idx);
+		}
+
+		template <uint32_t m0, uint32_t m1, uint32_t m2, uint32_t m3>
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 shuffle8i32(const reg8i32& a) noexcept {
+			return _mm256_shuffle_epi32(a, _MM_SHUFFLE(m3, m2, m1, m0));
+		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 cvt8i8_to_8i32(const reg16i8& a) noexcept {
+			return _mm256_cvtepi8_epi32(a);
 		}
 
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 cvt8f_to_8i32(const reg8f& a) noexcept {

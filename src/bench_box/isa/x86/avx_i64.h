@@ -30,6 +30,10 @@ namespace bench_box {
 			return _mm_load_si128(reinterpret_cast<const reg2i64*>(&data));
 		}
 
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg2i64 loadl2i64(const int64_t& data) noexcept {
+			return _mm_loadl_epi64(reinterpret_cast<const reg2i64*>(&data));
+		}
+
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg2i64 broadcast2i64(const int64_t& value) noexcept {
 			return _mm_set1_epi64x(static_cast<long long>(value));
 		}

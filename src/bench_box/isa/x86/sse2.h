@@ -5,6 +5,8 @@
 #define BENCH_BOX_SIMD_REG2D
 #define BENCH_BOX_SIMD_REG4F
 #define BENCH_BOX_SIMD_REG4I32
+#define BENCH_BOX_SIMD_REG8I16
+#define BENCH_BOX_SIMD_REG16I8
 
 #if defined(__SSE4_1__)
 	#define BENCH_BOX_SIMD_SSE4_1
@@ -19,6 +21,8 @@ namespace bench_box {
 		using reg2d = __m128d;
 		using reg4f = __m128;
 		using reg4i32 = __m128i;
+		using reg8i16 = __m128i;
+		using reg16i8 = __m128i;
 	} // namespace simd
 } // namespace bench_box
 
