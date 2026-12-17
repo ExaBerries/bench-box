@@ -62,6 +62,18 @@ TEST(SimdCreate, Avx2) {
 		EXPECT_EQ(ints64[i], i + 9);
 	}
 }
+
+TEST(SimdCreate, Avx2Bf16Convert) {
+	alignas(16) std::uint16_t halves[8] = {0x0000, 0x3F80, 0xBF80, 0x4000, 0xC000, 0x3F00, 0xBF00, 0x4040};
+	alignas(alignof(bench_box::simd::reg4i32)) std::int32_t words[4] = {};
+	std::memcpy(words, halves, sizeof(halves));
+	alignas(alignof(bench_box::simd::reg8f)) float out[8] = {};
+	bench_box::simd::store8f(out[0], bench_box::simd::cvt8bf16_to_8f(bench_box::simd::load4i32(words[0])));
+	const float expected[8] = {0.0f, 1.0f, -1.0f, 2.0f, -2.0f, 0.5f, -0.5f, 3.0f};
+	for (int i = 0; i < 8; i++) {
+		EXPECT_FLOAT_EQ(out[i], expected[i]);
+	}
+}
 #endif
 
 #if defined(BENCH_BOX_SIMD_AVX512F)
@@ -141,6 +153,21 @@ TEST(SimdCreate, Avx512CombineAndConvert) {
 	const float expected_halfs[16] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f, -1.0f, -0.5f, 0.0f, 1.5f};
 	for (int i = 0; i < 16; i++) {
 		EXPECT_FLOAT_EQ(converted[i], expected_halfs[i]);
+	}
+}
+
+TEST(SimdCreate, Avx512Bf16Convert) {
+	alignas(32) std::uint16_t halves[16] = {
+		0x0000, 0x3F80, 0xBF80, 0x4000, 0xC000, 0x3F00, 0xBF00, 0x4040,
+		0x4080, 0xC080, 0x3E80, 0xBE80, 0x3F40, 0xBF40, 0x3FC0, 0xBFC0
+	};
+	alignas(alignof(bench_box::simd::reg8i32)) std::int32_t words[8] = {};
+	std::memcpy(words, halves, sizeof(halves));
+	alignas(alignof(bench_box::simd::reg16f)) float out[16] = {};
+	bench_box::simd::store16f(out[0], bench_box::simd::cvt16bf16_to_16f(bench_box::simd::loadu8i32(words[0])));
+	const float expected[16] = {0.0f, 1.0f, -1.0f, 2.0f, -2.0f, 0.5f, -0.5f, 3.0f, 4.0f, -4.0f, 0.25f, -0.25f, 0.75f, -0.75f, 1.5f, -1.5f};
+	for (int i = 0; i < 16; i++) {
+		EXPECT_FLOAT_EQ(out[i], expected[i]);
 	}
 }
 #endif

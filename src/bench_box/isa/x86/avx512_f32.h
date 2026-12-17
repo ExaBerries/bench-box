@@ -224,6 +224,10 @@ namespace bench_box {
 			return _mm512_cvtph_ps(a);
 		}
 
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16f cvt16bf16_to_16f(const reg16i16& a) noexcept {
+			return _mm512_castsi512_ps(_mm512_slli_epi32(_mm512_cvtepu16_epi32(a), 16));
+		}
+
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16f cast16i32_to_16f(const reg16i32& a) noexcept {
 			return _mm512_castsi512_ps(a);
 		}

@@ -18,6 +18,10 @@ namespace bench_box {
 			return _mm256_castsi256_ps(a);
 		}
 
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8f cvt8bf16_to_8f(const reg8i16& a) noexcept {
+			return _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_cvtepu16_epi32(a), 16));
+		}
+
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 cast8f_to_8i32(const reg8f& a) noexcept {
 			return _mm256_castps_si256(a);
 		}
