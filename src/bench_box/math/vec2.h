@@ -20,25 +20,17 @@ namespace bench_box {
 		template <typename T>
 		inline constexpr std::size_t vec2_alignment = alignof(T);
 
-#if defined(BENCH_BOX_SIMD_REG2D)
 		template <>
-		inline constexpr std::size_t vec2_alignment<double> = alignof(simd::reg2d);
-#endif
+		inline constexpr std::size_t vec2_alignment<double> = 16; // alignof(simd::reg2d)
 
-#if defined(BENCH_BOX_SIMD_REG4F)
 		template <>
-		inline constexpr std::size_t vec2_alignment<float> = alignof(simd::reg4f);
-#endif
+		inline constexpr std::size_t vec2_alignment<float> = 16; // alignof(simd::reg4f)
 
-#if defined(BENCH_BOX_SIMD_REG4I32)
 		template <>
-		inline constexpr std::size_t vec2_alignment<std::int32_t> = alignof(simd::reg4i32);
-#endif
+		inline constexpr std::size_t vec2_alignment<std::int32_t> = 16; // alignof(simd::reg4i32)
 
-#if defined(BENCH_BOX_SIMD_REG2I64)
 		template <>
-		inline constexpr std::size_t vec2_alignment<std::int64_t> = alignof(simd::reg2i64);
-#endif
+		inline constexpr std::size_t vec2_alignment<std::int64_t> = 16; // alignof(simd::reg2i64)
 
 		template <typename T, std::size_t A = vec2_alignment<T>, typename = void>
 		struct alignas(A) vec2;
