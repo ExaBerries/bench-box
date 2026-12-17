@@ -37,6 +37,10 @@ namespace bench_box {
 			return _mm_loadu_si128(reinterpret_cast<const reg4i32*>(&data));
 		}
 
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i32 loadu4i32(const void* data) noexcept {
+			return _mm_loadu_si128(reinterpret_cast<const reg4i32*>(data));
+		}
+
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i32 broadcast4i32(const int32_t& value) noexcept {
 			return _mm_set1_epi32(static_cast<int>(value));
 		}
@@ -47,6 +51,10 @@ namespace bench_box {
 
 		BENCH_BOX_ALWAYS_INLINE void storeu4i32(int32_t& out, const reg4i32& reg) noexcept {
 			_mm_storeu_si128(reinterpret_cast<reg4i32*>(&out), reg);
+		}
+
+		BENCH_BOX_ALWAYS_INLINE void storeu4i32(void* out, const reg4i32& reg) noexcept {
+			_mm_storeu_si128(reinterpret_cast<reg4i32*>(out), reg);
 		}
 
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i32 zero_reg4i32() noexcept {

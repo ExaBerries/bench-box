@@ -2,6 +2,7 @@
 #include <bench_box/isa/intrin.h>
 
 #include <cstdint>
+#include <cstring>
 
 #if defined(BENCH_BOX_SIMD_SSE2)
 TEST(SimdCreate, Sse2) {
@@ -93,6 +94,53 @@ TEST(SimdCreate, Avx512) {
 	bench_box::simd::store8i64(ints64[0], bench_box::simd::create8i64(41, 42, 43, 44, 45, 46, 47, 48));
 	for (int i = 0; i < 8; i++) {
 		EXPECT_EQ(ints64[i], i + 41);
+	}
+}
+
+TEST(SimdCreate, Avx512CombineAndConvert) {
+	alignas(alignof(bench_box::simd::reg8i32)) std::int32_t lo_data[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+	alignas(alignof(bench_box::simd::reg8i32)) std::int32_t hi_data[8] = {9, 10, 11, 12, 13, 14, 15, 16};
+	alignas(alignof(bench_box::simd::reg16i32)) std::int32_t combined[16] = {};
+	bench_box::simd::store16i32(combined[0], bench_box::simd::reg8i3216i32(
+		bench_box::simd::load8i32(lo_data[0]),
+		bench_box::simd::load8i32(hi_data[0])));
+	for (int i = 0; i < 16; i++) {
+		EXPECT_EQ(combined[i], i + 1);
+	}
+
+	alignas(16) std::int8_t bytes[16] = {-128, -127, -5, -1, 0, 1, 2, 7, 15, 31, 63, 100, 126, 127, -128, 42};
+	alignas(alignof(bench_box::simd::reg4i32)) std::int32_t byte_words[4] = {};
+	std::memcpy(byte_words, bytes, sizeof(byte_words));
+	alignas(alignof(bench_box::simd::reg16i32)) std::int32_t widened[16] = {};
+	bench_box::simd::store16i32(widened[0], bench_box::simd::cvt16i8_to_16i32(bench_box::simd::load4i32(byte_words[0])));
+	for (int i = 0; i < 16; i++) {
+		EXPECT_EQ(widened[i], static_cast<std::int32_t>(bytes[i]));
+	}
+
+	alignas(alignof(bench_box::simd::reg16i32)) std::int32_t wide[16] = {-200, -129, -128, -127, -5, -1, 0, 1, 5, 126, 127, 128, 200, 1000, -1000, 42};
+	alignas(16) std::int8_t saturated[16] = {};
+	bench_box::simd::storeu4i32(*reinterpret_cast<std::int32_t*>(saturated), bench_box::simd::cvt16i32_to_16i8_sat(bench_box::simd::load16i32(wide[0])));
+	for (int i = 0; i < 16; i++) {
+		EXPECT_EQ(static_cast<std::int32_t>(saturated[i]), wide[i] < -128 ? -128 : (wide[i] > 127 ? 127 : wide[i]));
+	}
+
+	alignas(16) std::int8_t truncated[16] = {};
+	bench_box::simd::storeu4i32(*reinterpret_cast<std::int32_t*>(truncated), bench_box::simd::cvt16i32_to_16i8(bench_box::simd::load16i32(wide[0])));
+	for (int i = 0; i < 16; i++) {
+		EXPECT_EQ(static_cast<std::uint8_t>(truncated[i]), static_cast<std::uint8_t>(wide[i] & 0xFF));
+	}
+
+	alignas(32) std::uint16_t halves[16] = {
+		0x3C00, 0x4000, 0x4200, 0x4400, 0x4500, 0x4600, 0x4700, 0x4800,
+		0x4900, 0x4A00, 0x4B00, 0x4C00, 0xBC00, 0xB800, 0x0000, 0x3E00
+	};
+	alignas(alignof(bench_box::simd::reg8i32)) std::int32_t half_words_out[8] = {};
+	std::memcpy(half_words_out, halves, sizeof(halves));
+	alignas(alignof(bench_box::simd::reg16f)) float converted[16] = {};
+	bench_box::simd::store16f(converted[0], bench_box::simd::cvt16f16_to_16f(bench_box::simd::loadu8i32(half_words_out[0])));
+	const float expected_halfs[16] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f, -1.0f, -0.5f, 0.0f, 1.5f};
+	for (int i = 0; i < 16; i++) {
+		EXPECT_FLOAT_EQ(converted[i], expected_halfs[i]);
 	}
 }
 #endif

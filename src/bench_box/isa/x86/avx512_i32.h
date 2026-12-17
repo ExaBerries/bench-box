@@ -46,6 +46,10 @@ namespace bench_box {
 			return _mm512_loadu_si512(reinterpret_cast<const reg16i32*>(&data));
 		}
 
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i32 loadu16i32(const void* data) noexcept {
+			return _mm512_loadu_si512(reinterpret_cast<const reg16i32*>(data));
+		}
+
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i32 broadcast16i32(const int32_t& value) noexcept {
 			return _mm512_set1_epi32(static_cast<int>(value));
 		}
@@ -76,6 +80,14 @@ namespace bench_box {
 
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE int32_t extract16i32_lo(const reg16i32& a) noexcept {
 			return _mm512_cvtsi512_si32(a);
+		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i32 reg8i3216i32(const reg8i32& a) noexcept {
+			return _mm512_castsi256_si512(a);
+		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i32 reg8i3216i32(const reg8i32& a, const reg8i32& b) noexcept {
+			return _mm512_inserti64x4(_mm512_castsi256_si512(a), b, 1);
 		}
 
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i32 add16i32(const reg16i32& a, const reg16i32& b) noexcept {
@@ -219,6 +231,18 @@ namespace bench_box {
 
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i32 cvtt16f_to_16i32(const reg16f& a) noexcept {
 			return _mm512_cvttps_epi32(a);
+		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i32 cvt16i8_to_16i32(const reg16i8& a) noexcept {
+			return _mm512_cvtepi8_epi32(a);
+		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i8 cvt16i32_to_16i8(const reg16i32& a) noexcept {
+			return _mm512_cvtepi32_epi8(a);
+		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i8 cvt16i32_to_16i8_sat(const reg16i32& a) noexcept {
+			return _mm512_cvtsepi32_epi8(a);
 		}
 
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 cvt8i64_to_8i32(const reg8i64& a) noexcept {

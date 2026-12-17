@@ -40,6 +40,10 @@ namespace bench_box {
 			return _mm256_loadu_si256(reinterpret_cast<const reg8i32*>(&data));
 		}
 
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 loadu8i32(const void* data) noexcept {
+			return _mm256_loadu_si256(reinterpret_cast<const reg8i32*>(data));
+		}
+
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg4i32 reg8i322i32_lo(const reg8i32& a) noexcept {
 			return _mm256_castsi256_si128(a);
 		}
