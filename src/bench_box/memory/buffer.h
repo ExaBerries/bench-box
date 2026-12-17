@@ -44,8 +44,8 @@ namespace bench_box {
 		[[nodiscard]] TYPE& operator[](std::size_t idx) noexcept;
 		[[nodiscard]] const TYPE& operator[](std::size_t idx) const noexcept;
 
-		[[nodiscard]] operator TYPE*() noexcept;
-		[[nodiscard]] operator const TYPE*() const noexcept;
+		[[nodiscard]] explicit operator TYPE*() noexcept;
+		[[nodiscard]] explicit operator const TYPE*() const noexcept;
 		template <typename OTHERTYPE>
 		[[nodiscard]] explicit operator OTHERTYPE*() noexcept;
 		template <typename OTHERTYPE>
