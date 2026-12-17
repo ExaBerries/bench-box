@@ -24,14 +24,21 @@ namespace bench_box {
 	void assign_thread(processor_location location) noexcept;
 	void assign_thread(const affinity_map& aff_map, uint32_t thread_id) noexcept;
 
+	// one entry of an affinity id list
+	struct processor_ref {
+		uint32_t group_id = 0u;
+		uint32_t os_id = 0u;
+		bool has_group = false;
+	};
+
 	[[nodiscard]] affinity_map create_mapping_basic() noexcept;
 	[[nodiscard]] affinity_map create_mapping_numa(const topology_tree& topo_tree) noexcept;
 	[[nodiscard]] affinity_map create_mapping_phte(const topology_tree& topo_tree) noexcept;
-	[[nodiscard]] affinity_map create_mapping_ids(const topology_tree& topo_tree, std::span<const uint32_t> os_ids) noexcept;
+	[[nodiscard]] affinity_map create_mapping_ids(const topology_tree& topo_tree, std::span<const processor_ref> refs) noexcept;
 
-	[[nodiscard]] std::optional<std::vector<uint32_t>> parse_processor_ids(std::string_view str) noexcept;
+	[[nodiscard]] std::optional<std::vector<processor_ref>> parse_processor_list(std::string_view str) noexcept;
 
-	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id) noexcept;
+	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id, std::optional<uint32_t> group_id = std::nullopt) noexcept;
 
 	[[nodiscard]] uint32_t get_physical_core_count(const topology_tree& tree) noexcept;
 } // namespace bench_box

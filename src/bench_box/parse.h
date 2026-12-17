@@ -23,24 +23,32 @@ namespace bench_box {
 		return value;
 	}
 
-	template <std::unsigned_integral T>
-	inline std::optional<std::vector<T>> parse_int_list(std::string_view sv, std::string_view separators = ",") noexcept {
-		std::vector<T> result;
+	[[nodiscard]] inline std::vector<std::string_view> split_tokens(std::string_view sv, std::string_view separators) noexcept {
+		std::vector<std::string_view> tokens;
 		std::size_t start = 0;
-		while (true) {
+		while (start < sv.size()) {
 			const auto delim = sv.find_first_of(separators, start);
-			const auto token = sv.substr(start, delim == std::string_view::npos ? std::string_view::npos : delim - start);
-			if (!token.empty()) {
-				const auto value = parse_int<T>(token);
-				if (!value) {
-					return std::nullopt;
-				}
-				result.push_back(*value);
+			const auto end = delim == std::string_view::npos ? sv.size() : delim;
+			if (end > start) {
+				tokens.push_back(sv.substr(start, end - start));
 			}
 			if (delim == std::string_view::npos) {
 				break;
 			}
 			start = delim + 1;
+		}
+		return tokens;
+	}
+
+	template <std::unsigned_integral T>
+	inline std::optional<std::vector<T>> parse_int_list(std::string_view sv, std::string_view separators = ",") noexcept {
+		std::vector<T> result;
+		for (const auto token : split_tokens(sv, separators)) {
+			const auto value = parse_int<T>(token);
+			if (!value) {
+				return std::nullopt;
+			}
+			result.push_back(*value);
 		}
 		if (result.empty()) {
 			return std::nullopt;

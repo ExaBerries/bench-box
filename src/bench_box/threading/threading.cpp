@@ -170,16 +170,37 @@ namespace bench_box {
 		return result;
 	}
 
-	[[nodiscard]] std::optional<std::vector<uint32_t>> parse_processor_ids(std::string_view str) noexcept {
-		return parse_int_list<uint32_t>(str, ", \t");
+	[[nodiscard]] std::optional<std::vector<processor_ref>> parse_processor_list(std::string_view str) noexcept {
+		std::vector<processor_ref> refs;
+		for (const auto token : split_tokens(str, ", \t")) {
+			const auto colon = token.find(':');
+			if (colon == std::string_view::npos) {
+				const auto id = parse_int<uint32_t>(token);
+				if (!id) {
+					return std::nullopt;
+				}
+				refs.push_back(processor_ref{.os_id = *id});
+			} else {
+				const auto group = parse_int<uint32_t>(token.substr(0, colon));
+				const auto id = parse_int<uint32_t>(token.substr(colon + 1));
+				if (!group || !id) {
+					return std::nullopt;
+				}
+				refs.push_back(processor_ref{.group_id = *group, .os_id = *id, .has_group = true});
+			}
+		}
+		if (refs.empty()) {
+			return std::nullopt;
+		}
+		return refs;
 	}
 
-	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id) noexcept {
+	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id, std::optional<uint32_t> group_id) noexcept {
 		for (const auto& node : tree.numa_nodes) {
 			for (const auto& llc : node.llc_groups) {
 				for (const auto& core : llc.cores) {
 					for (const auto& lp : core.threads) {
-						if (lp.os_id == os_id) {
+						if (lp.os_id == os_id && (!group_id || lp.group_id == *group_id)) {
 							return processor_location{lp.group_id, lp.os_id};
 						}
 					}
@@ -189,11 +210,12 @@ namespace bench_box {
 		return std::nullopt;
 	}
 
-	[[nodiscard]] affinity_map create_mapping_ids(const topology_tree& topo_tree, std::span<const uint32_t> os_ids) noexcept {
+	[[nodiscard]] affinity_map create_mapping_ids(const topology_tree& topo_tree, std::span<const processor_ref> refs) noexcept {
 		affinity_map result{};
-		result.reserve(os_ids.size());
-		for (const auto os_id : os_ids) {
-			result.push_back(find_processor_location(topo_tree, os_id).value_or(processor_location{.os_id = os_id}));
+		result.reserve(refs.size());
+		for (const auto& ref : refs) {
+			const std::optional<uint32_t> group = ref.has_group ? std::optional<uint32_t>(ref.group_id) : std::nullopt;
+			result.push_back(find_processor_location(topo_tree, ref.os_id, group).value_or(processor_location{.group_id = ref.group_id, .os_id = ref.os_id}));
 		}
 		return result;
 	}
