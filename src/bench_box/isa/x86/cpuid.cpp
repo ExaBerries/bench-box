@@ -2,6 +2,7 @@
 #if defined(BENCH_BOX_ISA_X86_64) || defined(BENCH_BOX_ISA_X86)
 #include <array>
 #include <string>
+#include <string_view>
 #include <cstring>
 
 #if defined(_MSC_VER)
@@ -112,6 +113,8 @@ namespace bench_box {
 			result.avx = avx_enabled;
 		}
 
+		result.f16c = ((ecx & (1 << 29)) && avx_enabled);
+
 		if (max_basic >= 7) {
 			r = cpuid(7, 0);
 			auto ebx = r.ebx;
@@ -122,8 +125,6 @@ namespace bench_box {
 			result.bmi2 = (ebx & (1 << 8));
 
 			result.avx2 = ((ebx & (1 << 5)) && avx_enabled);
-			// AVX-VNNI (256-bit VEX) is CPUID.(EAX=7,ECX=0):EDX[4].
-			result.avx_vnni = ((edx7 & (1 << 4)) && avx_enabled);
 
 			result.avx512f = ((ebx & (1 << 16)) && avx512_os_enabled);
 			result.avx512dq = ((ebx & (1 << 17)) && avx512_os_enabled);
@@ -156,25 +157,29 @@ namespace bench_box {
 			result.avx512_4vnniw = ((edx7 & (1 << 2)) && avx512_os_enabled);
 			result.avx512_4fmaps = ((edx7 & (1 << 3)) && avx512_os_enabled);
 			result.avx512_vp2intersect = ((edx7 & (1 << 8)) && avx512_os_enabled);
+			result.avx512_fp16 = ((edx7 & (1 << 23)) && avx512_os_enabled);
 			result.amx_tile = (edx7 & (1 << 24));
 			result.amx_int8 = (edx7 & (1 << 25));
 			result.amx_bf16 = (edx7 & (1 << 22));
-			result.amx_fp16 = (edx7 & (1 << 23));
 			result.ibt = (edx7 & (1 << 20));
 			result.shstk = (edx7 & (1 << 7));
 			result.fsrm = (edx7 & (1 << 4));
-			result.hreset = (edx7 & (1 << 22));
+			result.serialize = (edx7 & (1 << 14));
 			result.uintr = (edx7 & (1 << 5));
 
 			r = cpuid(7, 1);
 			auto eax1 = r.eax;
-			auto ecx1 = r.ecx;
 			auto edx1 = r.edx;
 
+			result.avx_vnni = ((eax1 & (1 << 4)) && avx_enabled);
 			result.avx512_bf16 = ((eax1 & (1 << 5)) && avx512_os_enabled);
-			result.avx512_fp16 = ((eax1 & (1 << 23)) && avx512_os_enabled);
+			result.amx_fp16 = (eax1 & (1 << 21));
+			result.hreset = (eax1 & (1 << 22));
+			result.avx_ifma = ((eax1 & (1 << 23)) && avx_enabled);
 
-			result.serialize = (ecx1 & (1 << 14));
+			result.avx_vnni_int8 = ((edx1 & (1 << 4)) && avx_enabled);
+			result.avx_ne_convert = ((edx1 & (1 << 5)) && avx_enabled);
+			result.avx_vnni_int16 = ((edx1 & (1 << 10)) && avx_enabled);
 
 			result.avx10 = (edx1 & (1 << 19)) && avx512_os_enabled;
 			result.apx = (edx1 & (1 << 21));
@@ -199,94 +204,206 @@ namespace bench_box {
 		return result;
 	}
 
-	std::string get_cpu_isa_string() noexcept {
+	[[nodiscard]] std::string get_cpu_isa_string(x86_isa_filter filter) noexcept {
 		auto ext = get_cpu_supported_isas();
-		std::string result;
 
-		auto append = [&](bool supported, const char* name) {
+		std::string result;
+		result.reserve(256);
+
+		auto append_raw = [&](std::string_view token) {
+			if (!result.empty()) {
+				result.push_back(' ');
+			}
+			result.append(token);
+		};
+
+		auto append = [&](bool supported, std::string_view name) {
 			if (supported) {
-				if (!result.empty()){
-					result += ' ';
-				}
-				result += name;
+				append_raw(name);
 			}
 		};
 
 		append(ext.mmx, "MMX");
-		append(ext.sse, "SSE");
-		append(ext.sse2, "SSE2");
-		append(ext.sse3, "SSE3");
-		append(ext.ssse3, "SSSE3");
-		append(ext.sse4_1, "SSE4.1");
-		append(ext.sse4_2, "SSE4.2");
+
+		{ // format as SSE-SSE___ or just SSE
+			struct sse_level {
+				bool supported;
+				std::string_view name;
+			};
+			const std::array<sse_level, 6> levels{{
+				{ext.sse4_2, "SSE4.2"},
+				{ext.sse4_1, "SSE4.1"},
+				{ext.ssse3, "SSSE3"},
+				{ext.sse3, "SSE3"},
+				{ext.sse2, "SSE2"},
+				{ext.sse, "SSE"},
+			}};
+
+			std::string_view highest{};
+			for (const auto& level : levels) {
+				if (level.supported) {
+					highest = level.name;
+					break;
+				}
+			}
+
+			if (!highest.empty()) {
+				if (highest == "SSE") {
+					append_raw(highest);
+				} else {
+					std::string range("SSE-");
+					range.append(highest);
+					append_raw(range);
+				}
+			}
+		}
+
 		append(ext.sse4a, "SSE4a");
-		append(ext.popcnt, "POPCNT");
-		append(ext.aes, "AES");
 		append(ext.fma, "FMA");
-		append(ext.rdrand, "RDRAND");
-		append(ext.bmi1, "BMI1");
-		append(ext.bmi2, "BMI2");
-		append(ext.lzcnt, "LZCNT");
+		append(ext.f16c, "F16C");
 		append(ext.xop, "XOP");
 		append(ext.avx, "AVX");
 		append(ext.avx2, "AVX2");
-		append(ext.avx_vnni, "AVX-VNNI");
+		{
+			std::string group;
+			if (ext.avx_vnni) {
+				group = "AVX-VNNI";
+			}
+
+			bool has_variants = false;
+			auto add_variant = [&](bool supported, std::string_view suffix) {
+				if (!supported) {
+					return;
+				}
+				if (group.empty()) {
+					group = "AVX-VNNI";
+				}
+				group.push_back(has_variants ? ' ' : '(');
+				group.append(suffix);
+				has_variants = true;
+			};
+			add_variant(ext.avx_vnni_int8, "INT8");
+			add_variant(ext.avx_vnni_int16, "INT16");
+			if (has_variants) {
+				group.push_back(')');
+			}
+			if (!group.empty()) {
+				append_raw(group);
+			}
+		}
+		append(ext.avx_ne_convert, "AVX-NE-CONVERT");
+		append(ext.avx_ifma, "AVX-IFMA");
 		if (ext.avx10) {
 			if (!result.empty()) {
-				result += ' ';
+				result.push_back(' ');
 			}
-			result += "AVX10";
+			result.append("AVX10");
 			if (ext.avx10_version > 0) {
-				result += '.';
-				result += std::to_string(ext.avx10_version);
+				result.push_back('.');
+				result.append(std::to_string(ext.avx10_version));
 			}
 		} else {
-			append(ext.avx512f, "AVX512F");
-			append(ext.avx512bw, "AVX512BW");
-			append(ext.avx512vl, "AVX512VL");
-			append(ext.avx512dq, "AVX512DQ");
-			append(ext.avx512ifma, "AVX512IFMA");
-			append(ext.avx512pf, "AVX512PF");
-			append(ext.avx512er, "AVX512ER");
-			append(ext.avx512cd, "AVX512CD");
-			append(ext.avx512vbmi, "AVX512VBMI");
-			append(ext.avx512vbmi2, "AVX512VBMI2");
-			append(ext.avx512vnni, "AVX512VNNI");
-			append(ext.avx512bitalg, "AVX512BITALG");
-			append(ext.avx512vpopcntdq, "AVX512VPOPCNTDQ");
-			append(ext.avx512_bf16, "AVX512_BF16");
-			append(ext.avx512_fp16, "AVX512_FP16");
-			append(ext.avx512_4vnniw, "AVX512_4VNNIW");
-			append(ext.avx512_4fmaps, "AVX512_4FMAPS");
-			append(ext.avx512_vp2intersect, "AVX512_VP2INTERSECT");
+			// format as "AVX512(F BW VL DQ CD VNNI BF16)"
+			struct avx512_feature {
+				bool supported;
+				std::string_view suffix;
+			};
+			const std::array<avx512_feature, 18> features{{
+				{ext.avx512f, "F"},
+				{ext.avx512bw, "BW"},
+				{ext.avx512vl, "VL"},
+				{ext.avx512dq, "DQ"},
+				{ext.avx512ifma, "IFMA"},
+				{ext.avx512pf, "PF"},
+				{ext.avx512er, "ER"},
+				{ext.avx512cd, "CD"},
+				{ext.avx512vbmi, "VBMI"},
+				{ext.avx512vbmi2, "VBMI2"},
+				{ext.avx512vnni, "VNNI"},
+				{ext.avx512bitalg, "BITALG"},
+				{ext.avx512vpopcntdq, "VPOPCNTDQ"},
+				{ext.avx512_bf16, "BF16"},
+				{ext.avx512_fp16, "FP16"},
+				{ext.avx512_4vnniw, "4VNNIW"},
+				{ext.avx512_4fmaps, "4FMAPS"},
+				{ext.avx512_vp2intersect, "VP2INTERSECT"},
+			}};
+
+			std::string group;
+			for (const auto& feature : features) {
+				if (feature.supported) {
+					if (group.empty()) {
+						group = "AVX512(";
+					} else {
+						group.push_back(' ');
+					}
+					group.append(feature.suffix);
+				}
+			}
+			if (!group.empty()) {
+				group.push_back(')');
+				append_raw(group);
+			}
 		}
 		append(ext.apx, "APX");
+		{
+			//  format as "AMX(TILE INT8 BF16)"
+			struct amx_feature {
+				bool supported;
+				std::string_view suffix;
+			};
+			const std::array<amx_feature, 4> features{{
+				{ext.amx_tile, "TILE"},
+				{ext.amx_int8, "INT8"},
+				{ext.amx_bf16, "BF16"},
+				{ext.amx_fp16, "FP16"},
+			}};
+
+			std::string group;
+			for (const auto& feature : features) {
+				if (feature.supported) {
+					if (group.empty()) {
+						group = "AMX(";
+					} else {
+						group.push_back(' ');
+					}
+					group.append(feature.suffix);
+				}
+			}
+			if (!group.empty()) {
+				group.push_back(')');
+				append_raw(group);
+			}
+		}
 		append(ext.gfni, "GFNI");
 		append(ext.vaes, "VAES");
 		append(ext.vpclmulqdq, "VPCLMULQDQ");
-		append(ext.sha, "SHA");
-		append(ext.rdpid, "RDPID");
-		append(ext.waitpkg, "WAITPKG");
-		append(ext.movdiri, "MOVDIRI");
-		append(ext.movdir64b, "MOVDIR64B");
-		append(ext.serialize, "SERIALIZE");
-		append(ext.tsxldtrk, "TSXLDTRK");
-		append(ext.pku, "PKU");
-		append(ext.ospke, "OSPKE");
-		append(ext.sgx, "SGX");
-		append(ext.clwb, "CLWB");
-		append(ext.clflushopt, "CLFLUSHOPT");
-		append(ext.amx_tile, "AMX_TILE");
-		append(ext.amx_int8, "AMX_INT8");
-		append(ext.amx_bf16, "AMX_BF16");
-		append(ext.amx_fp16, "AMX_FP16");
-		append(ext.ibt, "CET_IBT");
-		append(ext.shstk, "CET_SHSTK");
-		append(ext.fsrm, "FSRM");
-		append(ext.hreset, "HRESET");
-		append(ext.uintr, "UINTR");
 
-		append(ext.apx, "APX");
+		if (filter == x86_isa_filter::all) {
+			append(ext.popcnt, "POPCNT");
+			append(ext.aes, "AES");
+			append(ext.rdrand, "RDRAND");
+			append(ext.bmi1, "BMI1");
+			append(ext.bmi2, "BMI2");
+			append(ext.lzcnt, "LZCNT");
+			append(ext.sha, "SHA");
+			append(ext.rdpid, "RDPID");
+			append(ext.waitpkg, "WAITPKG");
+			append(ext.movdiri, "MOVDIRI");
+			append(ext.movdir64b, "MOVDIR64B");
+			append(ext.serialize, "SERIALIZE");
+			append(ext.tsxldtrk, "TSXLDTRK");
+			append(ext.pku, "PKU");
+			append(ext.ospke, "OSPKE");
+			append(ext.sgx, "SGX");
+			append(ext.clwb, "CLWB");
+			append(ext.clflushopt, "CLFLUSHOPT");
+			append(ext.ibt, "CET_IBT");
+			append(ext.shstk, "CET_SHSTK");
+			append(ext.fsrm, "FSRM");
+			append(ext.hreset, "HRESET");
+			append(ext.uintr, "UINTR");
+		}
 
 		return result;
 	}

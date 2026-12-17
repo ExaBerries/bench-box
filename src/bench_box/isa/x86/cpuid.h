@@ -32,6 +32,7 @@ namespace bench_box {
 		bool xop = false;
 		bool avx = false;
 		bool avx2 = false;
+		bool f16c = false;
 		bool fma = false;
 		bool avx512f = false;
 		bool avx512bw = false;
@@ -50,6 +51,9 @@ namespace bench_box {
 		bool vaes = false;
 		bool vpclmulqdq = false;
 		bool avx_vnni = false;
+		bool avx_vnni_int8 = false;
+		bool avx_vnni_int16 = false;
+		bool avx_ne_convert = false;
 		bool avx_ifma = false;
 		bool sha = false;
 		bool movdiri = false;
@@ -107,7 +111,13 @@ namespace bench_box {
 
 	[[nodiscard]] std::string get_cpu_brand_string() noexcept;
 	[[nodiscard]] x86_extensions get_cpu_supported_isas() noexcept;
-	[[nodiscard]] std::string get_cpu_isa_string() noexcept;
+
+	enum class x86_isa_filter {
+		all,
+		vec_mat_apx,
+	};
+
+	[[nodiscard]] std::string get_cpu_isa_string(x86_isa_filter filter = x86_isa_filter::all) noexcept;
 	[[nodiscard]] tsc_clock_info get_tsc_clock_info() noexcept;
 	[[nodiscard]] cpu_brand_info get_cpu_brand_info() noexcept;
 
