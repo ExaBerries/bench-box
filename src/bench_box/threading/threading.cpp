@@ -1,4 +1,5 @@
 #include <bench_box/threading/threading.h>
+#include <bench_box/parse.h>
 #include <algorithm>
 #include <cstddef>
 #include <thread>
@@ -167,6 +168,10 @@ namespace bench_box {
 		}
 
 		return result;
+	}
+
+	[[nodiscard]] std::optional<std::vector<uint32_t>> parse_processor_ids(std::string_view str) noexcept {
+		return parse_int_list<uint32_t>(str, ", \t");
 	}
 
 	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id) noexcept {

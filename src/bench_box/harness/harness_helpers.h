@@ -188,18 +188,14 @@ namespace bench_box {
 					}
 				}
 
-				if (auto parsed = parse_list(opt_str)) {
-					for (auto sv : parsed.value()) {
-						auto v = parse_int<T>(sv);
-						if (!v) {
-							return std::nullopt;
-						}
-						output.emplace_back(create_run(context, v.value()));
-					}
-					if (!output.empty()) {
-						return output;
-					}
+				auto parsed = parse_int_list<T>(opt_str);
+				if (!parsed) {
+					return std::nullopt;
 				}
+				for (const auto v : parsed.value()) {
+					output.emplace_back(create_run(context, v));
+				}
+				return output;
 			}
 
 			for (T v = default_begin; v < default_end; ++v) {
@@ -259,19 +255,19 @@ namespace bench_box {
 					}
 				}
 
-				if (auto parsed = parse_list(opt_str)) {
-					for (auto v : parsed.value()) {
-						auto it = std::find(valid_values.begin(), valid_values.end(), parse_int<T>(v));
-						if (it == valid_values.end()) {
-							return std::nullopt;
-						}
-
-						output.emplace_back(create_run(context, *it));
-					}
-					if (!output.empty()) {
-						return output;
-					}
+				auto parsed = parse_int_list<T>(opt_str);
+				if (!parsed) {
+					return std::nullopt;
 				}
+				for (const auto v : parsed.value()) {
+					auto it = std::find(valid_values.begin(), valid_values.end(), v);
+					if (it == valid_values.end()) {
+						return std::nullopt;
+					}
+
+					output.emplace_back(create_run(context, *it));
+				}
+				return output;
 			}
 
 			for (const auto& v : valid_values) {

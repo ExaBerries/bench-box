@@ -56,6 +56,24 @@ namespace bench_box {
 		}
 	}
 
+	TEST(Threading, ParseProcessorIds) {
+		EXPECT_EQ(parse_processor_ids("0,1,2"), (std::vector<uint32_t>{0u, 1u, 2u}));
+		EXPECT_EQ(parse_processor_ids("0 2"), (std::vector<uint32_t>{0u, 2u}));
+		EXPECT_EQ(parse_processor_ids("0\t2"), (std::vector<uint32_t>{0u, 2u}));
+		EXPECT_EQ(parse_processor_ids(" 1 , 3 "), (std::vector<uint32_t>{1u, 3u}));
+		EXPECT_EQ(parse_processor_ids("1,,2"), (std::vector<uint32_t>{1u, 2u}));
+		EXPECT_EQ(parse_processor_ids("4294967295"), (std::vector<uint32_t>{4294967295u}));
+
+		EXPECT_EQ(parse_processor_ids(""), std::nullopt);
+		EXPECT_EQ(parse_processor_ids(","), std::nullopt);
+		EXPECT_EQ(parse_processor_ids("abc"), std::nullopt);
+		EXPECT_EQ(parse_processor_ids("-1"), std::nullopt);
+		EXPECT_EQ(parse_processor_ids("0x1"), std::nullopt);
+		EXPECT_EQ(parse_processor_ids("1.5"), std::nullopt);
+		EXPECT_EQ(parse_processor_ids("4294967296"), std::nullopt);
+		EXPECT_EQ(parse_processor_ids("1 2x"), std::nullopt);
+	}
+
 	TEST(Threading, FindProcessorLocation) {
 		const auto tree = make_test_tree();
 

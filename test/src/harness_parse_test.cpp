@@ -345,6 +345,19 @@ TEST(HarnessParse, MakeNumericSweep) {
 	}
 
 	{
+		auto res = make_numeric_sweep("3,x", dummy_context{}, CREATOR, BEGIN, END);
+		EXPECT_FALSE(res.has_value());
+	}
+
+	{
+		auto res = make_numeric_sweep("3,,5", dummy_context{}, CREATOR, BEGIN, END);
+		ASSERT_TRUE(res.has_value());
+
+		std::vector<std::string> expected = {"3", "5"};
+		EXPECT_EQ(names(res), expected);
+	}
+
+	{
 		auto res = make_numeric_sweep("auto", dummy_context{}, CREATOR, BEGIN, END);
 		ASSERT_TRUE(res.has_value());
 

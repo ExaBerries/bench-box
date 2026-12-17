@@ -6,6 +6,7 @@
 #include <span>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 namespace bench_box {
 	// operating system notion of the logical processor for thread affinity
@@ -27,6 +28,8 @@ namespace bench_box {
 	[[nodiscard]] affinity_map create_mapping_numa(const topology_tree& topo_tree) noexcept;
 	[[nodiscard]] affinity_map create_mapping_phte(const topology_tree& topo_tree) noexcept;
 	[[nodiscard]] affinity_map create_mapping_ids(const topology_tree& topo_tree, std::span<const uint32_t> os_ids) noexcept;
+
+	[[nodiscard]] std::optional<std::vector<uint32_t>> parse_processor_ids(std::string_view str) noexcept;
 
 	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id) noexcept;
 
