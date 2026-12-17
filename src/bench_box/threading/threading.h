@@ -3,6 +3,7 @@
 #include <bench_box/threading/topology.h>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <thread>
 
@@ -25,6 +26,9 @@ namespace bench_box {
 	[[nodiscard]] affinity_map create_mapping_basic() noexcept;
 	[[nodiscard]] affinity_map create_mapping_numa(const topology_tree& topo_tree) noexcept;
 	[[nodiscard]] affinity_map create_mapping_phte(const topology_tree& topo_tree) noexcept;
+	[[nodiscard]] affinity_map create_mapping_ids(const topology_tree& topo_tree, std::span<const uint32_t> os_ids) noexcept;
+
+	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id) noexcept;
 
 	[[nodiscard]] uint32_t get_physical_core_count(const topology_tree& tree) noexcept;
 } // namespace bench_box

@@ -169,6 +169,30 @@ namespace bench_box {
 		return result;
 	}
 
+	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id) noexcept {
+		for (const auto& node : tree.numa_nodes) {
+			for (const auto& llc : node.llc_groups) {
+				for (const auto& core : llc.cores) {
+					for (const auto& lp : core.threads) {
+						if (lp.os_id == os_id) {
+							return processor_location{lp.group_id, lp.os_id};
+						}
+					}
+				}
+			}
+		}
+		return std::nullopt;
+	}
+
+	[[nodiscard]] affinity_map create_mapping_ids(const topology_tree& topo_tree, std::span<const uint32_t> os_ids) noexcept {
+		affinity_map result{};
+		result.reserve(os_ids.size());
+		for (const auto os_id : os_ids) {
+			result.push_back(find_processor_location(topo_tree, os_id).value_or(processor_location{.os_id = os_id}));
+		}
+		return result;
+	}
+
 	[[nodiscard]] uint32_t get_physical_core_count(const topology_tree& tree) noexcept {
 		if (tree.numa_nodes.empty()) {
 			return std::thread::hardware_concurrency(); // yes this will include hyperthreads but its the best we have...
