@@ -180,5 +180,13 @@ namespace bench_box {
 		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg8i32 cvtt8f_to_8i32(const reg8f& a) noexcept {
 			return _mm256_cvttps_epi32(a);
 		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i16 packs8i32(const reg8i32& a, const reg8i32& b) noexcept {
+			return _mm256_packs_epi32(a, b);
+		}
+
+		[[nodiscard]] BENCH_BOX_ALWAYS_INLINE reg16i16 packus8i32(const reg8i32& a, const reg8i32& b) noexcept {
+			return _mm256_packus_epi32(a, b);
+		}
 	} // namespace simd
 } // namespace bench_box
