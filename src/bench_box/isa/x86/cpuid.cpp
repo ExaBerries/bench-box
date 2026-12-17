@@ -122,6 +122,8 @@ namespace bench_box {
 			result.bmi2 = (ebx & (1 << 8));
 
 			result.avx2 = ((ebx & (1 << 5)) && avx_enabled);
+			// AVX-VNNI (256-bit VEX) is CPUID.(EAX=7,ECX=0):EDX[4].
+			result.avx_vnni = ((edx7 & (1 << 4)) && avx_enabled);
 
 			result.avx512f = ((ebx & (1 << 16)) && avx512_os_enabled);
 			result.avx512dq = ((ebx & (1 << 17)) && avx512_os_enabled);
@@ -228,6 +230,7 @@ namespace bench_box {
 		append(ext.xop, "XOP");
 		append(ext.avx, "AVX");
 		append(ext.avx2, "AVX2");
+		append(ext.avx_vnni, "AVX-VNNI");
 		if (ext.avx10) {
 			if (!result.empty()) {
 				result += ' ';
