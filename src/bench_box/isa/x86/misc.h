@@ -9,7 +9,12 @@ namespace bench_box {
 
 	template <typename T>
 	BENCH_BOX_ALWAYS_INLINE void prefetch_write(const T* ptr) noexcept {
-		_mm_prefetch(reinterpret_cast<const char*>(ptr), _MM_HINT_ET0);
+		#if defined(_MM_HINT_ET0)
+			_mm_prefetch(reinterpret_cast<const char*>(ptr), _MM_HINT_ET0);
+		#else
+			// MSVC does not define _MM_HINT_ET0; PREFETCHT0 is still a valid prefetch hint.
+			_mm_prefetch(reinterpret_cast<const char*>(ptr), _MM_HINT_T0);
+		#endif
 	}
 
 	template <typename T>

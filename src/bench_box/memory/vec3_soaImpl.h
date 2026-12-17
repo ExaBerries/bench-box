@@ -32,7 +32,7 @@ namespace bench_box {
 	}
 
 	template <typename T, typename ALLOCATOR>
-	vec3_soa<T, ALLOCATOR>::reference::operator vector_t() const noexcept {
+	vec3_soa<T, ALLOCATOR>::reference::operator typename vec3_soa<T, ALLOCATOR>::vector_t() const noexcept {
 		return {x, y, z};
 	}
 
