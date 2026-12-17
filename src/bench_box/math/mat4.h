@@ -75,7 +75,7 @@ namespace bench_box {
 		};
 
 		using mat4f = mat4<float>;
-		using mat4d = mat4<double>;
+		using mat4d = mat4<double, 64>;
 
 		template <typename T, std::size_t A>
 		constexpr mat4<T, A> operator+(const mat4<T, A>& left, const mat4<T, A>& right) noexcept;

@@ -22,7 +22,7 @@ TEST(Mat4F, Layout) {
 	static_assert(sizeof(mat4f) == 64);
 	static_assert(alignof(mat4f) == 64);
 	static_assert(sizeof(mat4d) == 128);
-	static_assert(alignof(mat4d) == 128);
+	static_assert(alignof(mat4d) == 64);
 	static_assert(std::is_nothrow_default_constructible_v<mat4d>);
 	static_assert(std::is_nothrow_copy_constructible_v<mat4d>);
 	static_assert(std::is_nothrow_move_constructible_v<mat4d>);
@@ -487,7 +487,7 @@ TEST(Mat4D, Transform) {
 	EXPECT_TRUE(((identity_transform * vec3d{4.0, 5.0, 6.0}) == vec3d{4.0, 5.0, 6.0}));
 	EXPECT_TRUE(((vec3d{4.0, 5.0, 6.0} * identity_transform) == vec3d{4.0, 5.0, 6.0}));
 
-	constexpr auto transposed = [](const mat4d source) noexcept {
+	constexpr auto transposed = [](const mat4d& source) noexcept {
 		mat4d copy{source};
 		copy.transpose();
 		return copy;
