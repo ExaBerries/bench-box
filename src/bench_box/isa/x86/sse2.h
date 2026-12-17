@@ -1,5 +1,5 @@
 #pragma once
-#if defined(__SSE2__)
+#if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
 
 #define BENCH_BOX_SIMD_SSE2
 #define BENCH_BOX_SIMD_REG2D
