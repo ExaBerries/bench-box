@@ -13,13 +13,15 @@ namespace bench_box {
 				numa_node node{n};
 				llc_group llc{n};
 				for (auto c = 0u; c < 2u; c++) {
+					l2_group l2{n * 2u + c};
 					core core{c, 0u, {}};
 					for (auto t = 0u; t < 2u; t++) {
 						const auto os_id = n * 4u + c * 2u + t;
 						logical_processor lp{t, c, os_id, static_cast<uint16_t>(n)};
 						core.threads.push_back(lp);
 					}
-					llc.cores.push_back(std::move(core));
+					l2.cores.push_back(std::move(core));
+					llc.l2_groups.push_back(std::move(l2));
 				}
 				node.llc_groups.push_back(std::move(llc));
 				tree.numa_nodes.push_back(std::move(node));

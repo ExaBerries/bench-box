@@ -60,7 +60,7 @@ namespace bench_box {
 		std::size_t max_threads = 0u;
 	};
 
-	static groups_t build_groups_int_numa_int_llc(const topology_tree& topo_tree, uint32_t perf_level) noexcept {
+	static groups_t build_groups_int_numa_int_llc_int_l2(const topology_tree& topo_tree, uint32_t perf_level) noexcept {
 		std::vector<std::vector<const core*>> groups;
 		std::size_t max_threads = 0u;
 		std::size_t max_llc_count = 0u;
@@ -71,13 +71,32 @@ namespace bench_box {
 		for (auto llc_index = 0u; llc_index < max_llc_count; llc_index++) {
 			for (const auto& node : topo_tree.numa_nodes) {
 				if (llc_index < node.llc_groups.size()) {
-					std::vector<const core*> cores_in_group;
-					for (const auto& c : node.llc_groups[llc_index].cores) {
-						if (c.perf_level == perf_level && !c.threads.empty()) {
-							cores_in_group.push_back(&c);
-							max_threads = std::max(max_threads, c.threads.size());
+					std::vector<std::vector<const core*>> l2_core_lists;
+					std::size_t max_l2_cores = 0u;
+
+					for (const auto& l2 : node.llc_groups[llc_index].l2_groups) {
+						std::vector<const core*> l2_cores;
+						for (const auto& c : l2.cores) {
+							if (c.perf_level == perf_level && !c.threads.empty()) {
+								l2_cores.push_back(&c);
+								max_threads = std::max(max_threads, c.threads.size());
+							}
+						}
+						if (!l2_cores.empty()) {
+							max_l2_cores = std::max(max_l2_cores, l2_cores.size());
+							l2_core_lists.push_back(std::move(l2_cores));
 						}
 					}
+
+					std::vector<const core*> cores_in_group;
+					for (std::size_t i = 0u; i < max_l2_cores; i++) {
+						for (const auto& l2_cores : l2_core_lists) {
+							if (i < l2_cores.size()) {
+								cores_in_group.push_back(l2_cores[i]);
+							}
+						}
+					}
+
 					if (!cores_in_group.empty()) {
 						groups.push_back(std::move(cores_in_group));
 					}
@@ -137,7 +156,7 @@ namespace bench_box {
 		levels.reserve(topo_tree.perf_level_count);
 		std::size_t max_threads = 0u;
 		for (auto lvl = 0u; lvl < topo_tree.perf_level_count; lvl++) {
-			levels.push_back(build_groups_int_numa_int_llc(topo_tree, lvl));
+			levels.push_back(build_groups_int_numa_int_llc_int_l2(topo_tree, lvl));
 			max_threads = std::max(max_threads, levels.back().max_threads);
 		}
 
@@ -161,7 +180,7 @@ namespace bench_box {
 
 		// each perf tier is fully separated (no interleaving across tiers)
 		for (auto lvl = 0u; lvl < topo_tree.perf_level_count; lvl++) {
-			auto [groups, mt] = build_groups_int_numa_int_llc(topo_tree, lvl);
+			auto [groups, mt] = build_groups_int_numa_int_llc_int_l2(topo_tree, lvl);
 			initalize_thread_lists(thread_lists, mt);
 			interleave(thread_lists, groups);
 			add_threads_to_result(result, thread_lists);
@@ -198,10 +217,12 @@ namespace bench_box {
 	[[nodiscard]] std::optional<processor_location> find_processor_location(const topology_tree& tree, uint32_t os_id, std::optional<uint32_t> group_id) noexcept {
 		for (const auto& node : tree.numa_nodes) {
 			for (const auto& llc : node.llc_groups) {
-				for (const auto& core : llc.cores) {
-					for (const auto& lp : core.threads) {
-						if (lp.os_id == os_id && (!group_id || lp.group_id == *group_id)) {
-							return processor_location{lp.group_id, lp.os_id};
+				for (const auto& l2 : llc.l2_groups) {
+					for (const auto& core : l2.cores) {
+						for (const auto& lp : core.threads) {
+							if (lp.os_id == os_id && (!group_id || lp.group_id == *group_id)) {
+								return processor_location{lp.group_id, lp.os_id};
+							}
 						}
 					}
 				}
@@ -228,7 +249,9 @@ namespace bench_box {
 		uint32_t count = 0;
 		for (const auto& node : tree.numa_nodes) {
 			for (const auto& llc : node.llc_groups) {
-				count += static_cast<uint32_t>(llc.cores.size());
+				for (const auto& l2 : llc.l2_groups) {
+					count += static_cast<uint32_t>(l2.cores.size());
+				}
 			}
 		}
 		return count;

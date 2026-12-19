@@ -17,9 +17,14 @@ namespace bench_box {
 		std::vector<logical_processor> threads{};
 	};
 
+	struct l2_group {
+		uint32_t l2_id = 0u;
+		std::vector<core> cores{};
+	};
+
 	struct llc_group {
 		uint32_t llc_id = 0u;
-		std::vector<core> cores{};
+		std::vector<l2_group> l2_groups{};
 	};
 
 	struct numa_node {

@@ -5,10 +5,12 @@ namespace bench_box {
 	[[nodiscard]] std::optional<uint32_t> numa_node_of_processor_loc(const topology_tree& tree, processor_location location) noexcept {
 		for (const auto& node : tree.numa_nodes) {
 			for (const auto& llc : node.llc_groups) {
-				for (const auto& core : llc.cores) {
-					for (const auto& lp : core.threads) {
-						if (lp.group_id == location.group_id && lp.os_id == location.os_id) {
-							return node.node_id;
+				for (const auto& l2 : llc.l2_groups) {
+					for (const auto& core : l2.cores) {
+						for (const auto& lp : core.threads) {
+							if (lp.group_id == location.group_id && lp.os_id == location.os_id) {
+								return node.node_id;
+							}
 						}
 					}
 				}

@@ -110,6 +110,24 @@ TEST(MappingPHTE, MultiCCD) {
 	EXPECT_EQ(mapping[15].os_id, 15u);
 }
 
+TEST(MappingPHTE, SpreadAcrossL2Groups) {
+	using namespace bench_box;
+	auto tree = create_2llc2l2_tree();
+	auto mapping = create_mapping_phte(tree);
+
+	ASSERT_EQ(mapping.size(), 8u);
+
+	// spread across llcs first, then across l2 groups within each llc
+	EXPECT_EQ(mapping[0].os_id, 0u);
+	EXPECT_EQ(mapping[1].os_id, 4u);
+	EXPECT_EQ(mapping[2].os_id, 2u);
+	EXPECT_EQ(mapping[3].os_id, 6u);
+	EXPECT_EQ(mapping[4].os_id, 1u);
+	EXPECT_EQ(mapping[5].os_id, 5u);
+	EXPECT_EQ(mapping[6].os_id, 3u);
+	EXPECT_EQ(mapping[7].os_id, 7u);
+}
+
 TEST(MappingPHTE, DualSocketMultiCCD) {
 	using namespace bench_box;
 	auto tree = create_2s2ccd_tree();

@@ -33,10 +33,12 @@ namespace bench_box {
 		}
 
 		std::map<uint16_t, std::map<uint32_t, uint32_t>> cpu_to_numa;
+		std::map<uint16_t, std::map<uint32_t, uint32_t>> cpu_to_l2;
 		std::map<uint16_t, std::map<uint32_t, uint32_t>> cpu_to_llc;
 
-		// NUMA + LLC
+		// NUMA + L2 + LLC
 		uint8_t* ptr = buffer.data();
+		uint32_t l2_counter = 0;
 		uint32_t llc_counter = 0;
 
 		while (ptr < buffer.data() + length) {
@@ -52,16 +54,24 @@ namespace bench_box {
 			} else if (curr->Relationship == RelationCache) {
 				const auto& cache = curr->Cache;
 
-				if (cache.Level == 3) {
+				if (cache.Level == 2 || cache.Level == 3) {
+					const uint32_t cache_id = cache.Level == 2 ? l2_counter : llc_counter;
+					auto& cpu_map = cache.Level == 2 ? cpu_to_l2 : cpu_to_llc;
+
 					for (WORD i = 0; i < cache.GroupCount; i++) {
 						auto& gm = cache.GroupMasks[i];
 						for (uint32_t b = 0; b < 64; b++) {
 							if ((gm.Mask >> b) & 1ull) {
-								cpu_to_llc[gm.Group][b] = llc_counter;
+								cpu_map[gm.Group][b] = cache_id;
 							}
 						}
 					}
-					llc_counter++;
+
+					if (cache.Level == 2) {
+						l2_counter++;
+					} else {
+						llc_counter++;
+					}
 				}
 			}
 
@@ -69,7 +79,7 @@ namespace bench_box {
 		}
 
 		// cores
-		std::map<uint32_t, std::map<uint32_t, std::map<uint32_t, core>>> topo;
+		std::map<uint32_t, std::map<uint32_t, std::map<uint32_t, std::map<uint32_t, core>>>> topo;
 
 		std::set<uint32_t> eff_classes{};
 		uint32_t core_counter = 0;
@@ -98,13 +108,15 @@ namespace bench_box {
 					}
 				}
 
+				uint32_t l2_id = 0;
 				uint32_t llc_id = 0;
 				if (!c.threads.empty()) {
 					auto& t = c.threads[0];
+					l2_id = cpu_to_l2[t.group_id][t.os_id];
 					llc_id = cpu_to_llc[t.group_id][t.os_id];
 				}
 
-				topo[node_id][llc_id][c.core_id] = std::move(c);
+				topo[node_id][llc_id][l2_id][c.core_id] = std::move(c);
 			}
 
 			ptr += curr->Size;
@@ -117,9 +129,11 @@ namespace bench_box {
 		}
 
 		for (auto& [_, llcs] : topo) {
-			for (auto& [__, cores] : llcs) {
-				for (auto& [___, c] : cores) {
-					c.perf_level = eff_to_tier[c.perf_level];
+			for (auto& [__, l2s] : llcs) {
+				for (auto& [___, cores] : l2s) {
+					for (auto& [____, c] : cores) {
+						c.perf_level = eff_to_tier[c.perf_level];
+					}
 				}
 			}
 		}
@@ -128,10 +142,14 @@ namespace bench_box {
 
 		for (auto& [nid, llcs] : topo) {
 			numa_node node{nid};
-			for (auto& [lid, cores] : llcs) {
+			for (auto& [lid, l2s] : llcs) {
 				llc_group llc{lid};
-				for (auto& [_, c] : cores) {
-					llc.cores.push_back(std::move(c));
+				for (auto& [l2id, cores] : l2s) {
+					l2_group l2{l2id};
+					for (auto& [_, c] : cores) {
+						l2.cores.push_back(std::move(c));
+					}
+					llc.l2_groups.push_back(std::move(l2));
 				}
 				node.llc_groups.push_back(std::move(llc));
 			}
@@ -194,37 +212,50 @@ namespace bench_box {
 		}
 		tree.perf_level_count = static_cast<uint32_t>(capacities.size());
 
+		auto read_cache_id = [&](const std::filesystem::path& cpu_path, uint32_t level) -> uint32_t {
+			std::error_code ec;
+			for (const auto& entry : std::filesystem::directory_iterator(cpu_path / "cache", ec)) {
+				if (ec) {
+					break;
+				}
+				if (read_u32(entry.path() / "level") == level) {
+					return read_u32(entry.path() / "id");
+				}
+			}
+			return 0u;
+		};
+
 		// second pass: build topology with assigned perf levels
-		std::map<uint32_t, std::map<uint32_t, std::map<uint32_t, core>>> topo;
+		std::map<uint32_t, std::map<uint32_t, std::map<uint32_t, std::map<uint32_t, core>>>> topo;
 
 		for (const auto& [cpu, capacity] : cpu_entries) {
 			auto entry_path = std::filesystem::path("/sys/devices/system/cpu") / ("cpu" + std::to_string(cpu));
 
 			uint32_t node_id = 0;
-			for (const auto& n : std::filesystem::directory_iterator(entry_path)) {
-				auto fname = n.path().filename().string();
-				if (fname.rfind("node", 0) == 0) {
-					auto nid_str = fname.substr(4);
-					auto [ptr, ec] = std::from_chars(nid_str.data(), nid_str.data() + nid_str.size(), node_id);
-
-					if (ec != std::errc{}) {
-						continue;
+			{
+				std::error_code ec;
+				for (const auto& n : std::filesystem::directory_iterator(entry_path, ec)) {
+					if (ec) {
+						break;
 					}
-					break;
+					auto fname = n.path().filename().string();
+					if (fname.rfind("node", 0) == 0) {
+						auto nid_str = fname.substr(4);
+						auto [ptr, ec2] = std::from_chars(nid_str.data(), nid_str.data() + nid_str.size(), node_id);
+
+						if (ec2 != std::errc{}) {
+							continue;
+						}
+						break;
+					}
 				}
 			}
 
 			uint32_t core_id = read_u32(entry_path / "topology/core_id");
+			uint32_t l2_id = read_cache_id(entry_path, 2u);
+			uint32_t llc_id = read_cache_id(entry_path, 3u);
 
-			uint32_t llc_id = 0;
-			{
-				std::ifstream f(entry_path / "cache/index3/id");
-				if (f) {
-					f >> llc_id;
-				}
-			}
-
-			auto& c = topo[node_id][llc_id][core_id];
+			auto& c = topo[node_id][llc_id][l2_id][core_id];
 			c.core_id = core_id;
 			c.perf_level = cap_to_tier[capacity];
 
@@ -239,11 +270,17 @@ namespace bench_box {
 		for (auto& [nid, llcs] : topo) {
 			numa_node node{nid};
 
-			for (auto& [lid, cores] : llcs) {
+			for (auto& [lid, l2s] : llcs) {
 				llc_group llc{lid};
 
-				for (auto& [_, c] : cores) {
-					llc.cores.push_back(std::move(c));
+				for (auto& [l2id, cores] : l2s) {
+					l2_group l2{l2id};
+
+					for (auto& [_, c] : cores) {
+						l2.cores.push_back(std::move(c));
+					}
+
+					llc.l2_groups.push_back(std::move(l2));
 				}
 
 				node.llc_groups.push_back(std::move(llc));
@@ -274,6 +311,7 @@ namespace bench_box {
 			}
 
 			llc_group llc{lvl};
+			l2_group l2{lvl};
 
 			for (uint32_t i = 0; i < count; i++) {
 				core c;
@@ -286,11 +324,12 @@ namespace bench_box {
 				lp.thread_index = 0;
 
 				c.threads.push_back(lp);
-				llc.cores.push_back(std::move(c));
+				l2.cores.push_back(std::move(c));
 
 				gid++;
 			}
 
+			llc.l2_groups.push_back(std::move(l2));
 			node.llc_groups.push_back(std::move(llc));
 		}
 
@@ -314,13 +353,17 @@ namespace bench_box {
 			for (const auto& llc : n.llc_groups) {
 				std::cout << "|--llc id=" << llc.llc_id << "\n";
 
-				for (const auto& c : llc.cores) {
-					std::cout << "|  |--core id=" << c.core_id
-							  << " perf_level=" << c.perf_level << "\n";
+				for (const auto& l2 : llc.l2_groups) {
+					std::cout << "|  |--l2 id=" << l2.l2_id << "\n";
 
-					for (const auto& lp : c.threads) {
-						std::cout << "|  |  |--logical idx=" << lp.thread_index
-								  << " os=" << lp.os_id << "\n";
+					for (const auto& c : l2.cores) {
+						std::cout << "|  |  |--core id=" << c.core_id
+								  << " perf_level=" << c.perf_level << "\n";
+
+						for (const auto& lp : c.threads) {
+							std::cout << "|  |  |  |--logical idx=" << lp.thread_index
+									  << " os=" << lp.os_id << "\n";
+						}
 					}
 				}
 			}

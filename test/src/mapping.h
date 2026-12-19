@@ -8,4 +8,5 @@ namespace bench_box {
 	[[nodiscard]] topology_tree create_meteor2p2e2lpe_tree() noexcept;
 	[[nodiscard]] topology_tree create_2ccd_tree() noexcept;
 	[[nodiscard]] topology_tree create_2s2ccd_tree() noexcept;
+	[[nodiscard]] topology_tree create_2llc2l2_tree() noexcept;
 } // namespace bench_box

@@ -109,6 +109,65 @@ TEST(MappingNuma, MultiCCD) {
 	EXPECT_EQ(mapping[15].os_id, 15u);
 }
 
+TEST(MappingNuma, SpreadAcrossL2Groups) {
+	using namespace bench_box;
+	auto tree = create_2llc2l2_tree();
+	auto mapping = create_mapping_numa(tree);
+
+	ASSERT_EQ(mapping.size(), 8u);
+
+	// spread across llcs first, then across l2 groups within each llc
+	EXPECT_EQ(mapping[0].os_id, 0u);
+	EXPECT_EQ(mapping[1].os_id, 4u);
+	EXPECT_EQ(mapping[2].os_id, 2u);
+	EXPECT_EQ(mapping[3].os_id, 6u);
+	EXPECT_EQ(mapping[4].os_id, 1u);
+	EXPECT_EQ(mapping[5].os_id, 5u);
+	EXPECT_EQ(mapping[6].os_id, 3u);
+	EXPECT_EQ(mapping[7].os_id, 7u);
+}
+
+TEST(MappingNuma, SpreadPBeforeEAcrossL2Groups) {
+	using namespace bench_box;
+	topology_tree tree{};
+	tree.perf_level_count = 2u;
+
+	for (auto n = 0u; n < 2u; n++) {
+		numa_node node{n};
+		llc_group llc{n};
+
+		// Put the E-core L2 group first to ensure tier separation, not L2 id order, drives placement
+		l2_group e_l2{n * 3u};
+		l2_group p_l2_a{n * 3u + 1u};
+		l2_group p_l2_b{n * 3u + 2u};
+
+		for (auto i = 0u; i < 2u; i++) {
+			const auto p_a_core = n * 6u + i;
+			const auto p_b_core = n * 6u + 2u + i;
+			const auto e_core = n * 6u + 4u + i;
+
+			p_l2_a.cores.push_back(core{p_a_core, 0u, {logical_processor{0u, p_a_core, n * 8u + i, 0u}}});
+			p_l2_b.cores.push_back(core{p_b_core, 0u, {logical_processor{0u, p_b_core, n * 8u + 2u + i, 0u}}});
+			e_l2.cores.push_back(core{e_core, 1u, {logical_processor{0u, e_core, n * 8u + 4u + i, 0u}}});
+		}
+
+		llc.l2_groups.push_back(std::move(e_l2));
+		llc.l2_groups.push_back(std::move(p_l2_a));
+		llc.l2_groups.push_back(std::move(p_l2_b));
+		node.llc_groups.push_back(std::move(llc));
+		tree.numa_nodes.push_back(std::move(node));
+	}
+
+	const auto mapping = create_mapping_numa(tree);
+	ASSERT_EQ(mapping.size(), 12u);
+
+	// all P-core L2 groups (spread across NUMA nodes and L2 groups) come before any E-core cores
+	constexpr uint32_t expected[] = {0u, 8u, 2u, 10u, 1u, 9u, 3u, 11u, 4u, 12u, 5u, 13u};
+	for (std::size_t i = 0; i < mapping.size(); i++) {
+		EXPECT_EQ(mapping[i].os_id, expected[i]);
+	}
+}
+
 TEST(MappingNuma, DualSocketMultiCCD) {
 	using namespace bench_box;
 	auto tree = create_2s2ccd_tree();
